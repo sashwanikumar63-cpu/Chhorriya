@@ -1,0 +1,32 @@
+name: Build EduManage Pro APK
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Unzip EduManage Pro and add google-services.json
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -iname 'EduManagePro_Commercial_v1*.zip' | head -n 1)
+          JSON_FILE=$(find . -maxdepth 1 -iname 'google-services*' | head -n 1)
+          echo "Using ZIP: $ZIP_FILE | JSON: $JSON_FILE"
+          rm -rf EduManagePro
+          unzip -o "$ZIP_FILE"
+          cp "$JSON_FILE" EduManagePro/app/google-services.json
+      - name: Build Debug APK
+        working-directory: EduManagePro
+        run: gradle assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EduManage-Pro-APK
+          path: EduManagePro/app/build/outputs/apk/debug/app-debug.apk
+          

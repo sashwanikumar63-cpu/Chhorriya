@@ -13,14 +13,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Unzip EduManage Pro and add google-services.json
+      - name: Unzip EduManage Pro and sync google-services.json
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -iname 'EduManagePro_Commercial_v1*.zip' | head -n 1)
           JSON_FILE=$(find . -maxdepth 1 -iname 'google-services*' | head -n 1)
-          echo "Using ZIP: $ZIP_FILE | JSON: $JSON_FILE"
           rm -rf EduManagePro
           unzip -o "$ZIP_FILE"
           cp "$JSON_FILE" EduManagePro/app/google-services.json
+          python3 - << 'EOF'
+          import json
+          with open("EduManagePro/app/google-services.json") as f:
+              data = json.load(f)
+          pkgs = [c["client_info"]["android_client_info"]["package_name"] for c in data.get("client", [])]
+          print("Packages found in google-services.json:", pkgs)
+          target = next((p for p in pkgs if p != "com.edumanage.schoolmanager"), pkgs[0])
+          print("Using applicationId:", target)
+          gpath = "EduManagePro/app/build.gradle.kts"
+          txt = open(gpath).read().replace('applicationId = "com.edumanage.pro"', f'applicationId = "{target}"')
+          open(gpath, "w").write(txt)
+          EOF
       - name: Build Debug APK
         working-directory: EduManagePro
         run: gradle assembleDebug --no-daemon
